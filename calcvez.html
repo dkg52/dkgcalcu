@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Dólar Venezuela</title>
+    
+    <!-- PWA Meta Tags para Móviles -->
+    <meta name="theme-color" content="#0d9488">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2830/2830284.png">
+    <!-- Manifiesto incrustado para PWA en un solo archivo (Actualizado con start_url e icono 192x192) -->
+    <link rel="manifest" href='data:application/manifest+json;utf-8,{"name":"Calculadora VZLA","short_name":"Calc VZLA","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#0d9488","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/2830/2830284.png","sizes":"192x192","type":"image/png"},{"src":"https://cdn-icons-png.flaticon.com/512/2830/2830284.png","sizes":"512x512","type":"image/png"}]}'>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#0d9488', // Teal 600
+                        secondary: '#facc15', // Yellow 400
+                        dark: '#0f172a', // Slate 900
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ocultar flechas en inputs de tipo número para un look más limpio */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 antialiased min-h-screen flex flex-col items-center py-6 px-4 sm:px-6 relative transition-colors duration-200">
+
+    <!-- Botones de Acción Flotantes (Actualizar, Modo Oscuro, Instalar) -->
+    <div class="absolute top-4 right-4 flex gap-2">
+        <!-- Botón Limpiar -->
+        <button onclick="clearInputs()" class="bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 h-10 w-10 flex items-center justify-center rounded-full shadow-sm border border-red-200 dark:border-red-700/50 hover:bg-red-200 dark:hover:bg-red-800 transition-colors" title="Limpiar Calculadora">
+            <i class="fa-solid fa-eraser"></i>
+        </button>
+
+        <!-- Botón Actualizar -->
+        <button onclick="refreshData()" class="bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 h-10 w-10 flex items-center justify-center rounded-full shadow-sm border border-blue-200 dark:border-blue-700/50 hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors" title="Actualizar Tasas">
+            <i class="fa-solid fa-rotate-right" id="refresh-icon"></i>
+        </button>
+
+        <!-- Botón Modo Oscuro -->
+        <button onclick="toggleDarkMode()" id="dark-btn" class="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-yellow-400 h-10 w-10 flex items-center justify-center rounded-full shadow-sm border border-slate-300 dark:border-slate-600 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors" title="Cambiar Tema">
+            <i class="fa-solid fa-moon" id="dark-icon"></i>
+        </button>
+
+        <!-- Botón de instalación -->
+        <button onclick="document.getElementById('install-modal').classList.remove('hidden')" class="bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-400 h-10 w-10 flex items-center justify-center rounded-full shadow-sm border border-teal-200 dark:border-teal-700/50 hover:bg-teal-200 dark:hover:bg-teal-800 transition-colors" title="Instalar App">
+            <i class="fa-solid fa-arrow-down-to-bracket"></i>
+        </button>
+    </div>
+
+    <div class="w-full max-w-md mx-auto flex flex-col gap-6 mt-6">
+        
+        <!-- Header -->
+        <header class="text-center mt-4">
+            <h1 class="text-2xl font-bold text-dark dark:text-white flex justify-center items-center gap-2">
+                <i class="fa-solid fa-money-bill-transfer text-primary dark:text-teal-400"></i>
+                Calculadora USD <i class="fa-solid fa-arrow-right-arrow-left text-sm text-slate-400 dark:text-slate-500 mx-1"></i> VES
+            </h1>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1" id="last-update">Actualizando tasas...</p>
+        </header>
+
+        <!-- Contenedor Principal (Tarjeta) -->
+        <main class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700 p-5 w-full transition-colors duration-200">
+            
+            <!-- Pantalla de Carga -->
+            <div id="loading-state" class="flex flex-col items-center justify-center py-10">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary dark:border-teal-400 mb-4"></div>
+                <p class="text-slate-500 dark:text-slate-400 font-medium">Obteniendo tasas en tiempo real...</p>
+            </div>
+
+            <!-- Contenido de la App (Oculto inicialmente) -->
+            <div id="app-content" class="hidden flex-col gap-6">
+                
+                <!-- Selector de Tasas (Tarjetas informativas) -->
+                <div class="grid grid-cols-2 gap-3">
+                    
+                    <!-- Tarjeta BCV -->
+                    <div id="card-bcv" onclick="copyToClipboard(rates.bcv)" class="cursor-pointer active:scale-95 transition-transform relative flex flex-col items-start p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-left shadow-sm" title="Tocar para copiar">
+                        <div class="flex justify-between w-full items-center mb-1">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">BCV</span>
+                        </div>
+                        <span class="text-lg font-bold text-dark dark:text-white" id="rate-bcv-val">Bs. 0.00</span>
+                    </div>
+
+                    <!-- Tarjeta Binance -->
+                    <div id="card-binance" onclick="copyToClipboard(rates.binance)" class="cursor-pointer active:scale-95 transition-transform relative flex flex-col items-start p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-left shadow-sm" title="Tocar para copiar">
+                        <div class="flex justify-between w-full items-center mb-1">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Binance P2P</span>
+                            <span id="badge-binance" class="hidden">0%</span>
+                        </div>
+                        <span class="text-lg font-bold text-dark dark:text-white" id="rate-binance-val">Bs. 0.00</span>
+                    </div>
+
+                    <!-- Tarjeta Euro -->
+                    <div id="card-euro" onclick="copyToClipboard(rates.euro)" class="cursor-pointer active:scale-95 transition-transform col-span-2 relative flex flex-col items-start p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-left shadow-sm" title="Tocar para copiar">
+                        <div class="flex justify-between w-full items-center mb-1">
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Euro (BCV)</span>
+                            <span id="badge-euro" class="hidden">0%</span>
+                        </div>
+                        <span class="text-lg font-bold text-dark dark:text-white" id="rate-euro-val">Bs. 0.00</span>
+                    </div>
+
+                </div>
+
+                <!-- Divisor -->
+                <div class="relative flex py-2 items-center">
+                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                    <span class="flex-shrink-0 mx-4 text-slate-400 dark:text-slate-500 text-sm font-medium">Calculadora Múltiple</span>
+                    <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                </div>
+
+                <!-- Calculadora -->
+                <div class="flex flex-col gap-6">
+                    
+                    <!-- De USD a VES -->
+                    <div class="flex flex-col gap-3">
+                        <div class="relative">
+                            <label for="input-usd" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1 ml-1 uppercase">Tengo Dólares (USD)</label>
+                            <div class="relative flex items-center">
+                                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                    <span class="text-slate-400 dark:text-slate-500 font-bold text-lg">$</span>
+                                </div>
+                                <input type="number" id="input-usd" inputmode="decimal" step="any" placeholder="0.00" 
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xl font-semibold text-dark dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all shadow-sm"
+                                    oninput="calculate('usd')">
+                            </div>
+                        </div>
+                        <!-- Resultados USD -> VES -->
+                        <div class="flex gap-2">
+                            <div onclick="copyToClipboard(document.getElementById('res-usd-bcv').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 rounded-lg p-2 text-center">
+                                <p class="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase mb-1">En BCV</p>
+                                <p class="text-sm font-bold text-teal-900 dark:text-teal-100" id="res-usd-bcv">Bs. 0.00</p>
+                            </div>
+                            <div onclick="copyToClipboard(document.getElementById('res-usd-binance').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-100 dark:border-yellow-800 rounded-lg p-2 text-center">
+                                <p class="text-[10px] font-bold text-yellow-600 dark:text-yellow-400 uppercase mb-1 binance-lbl">En Binance</p>
+                                <p class="text-sm font-bold text-yellow-900 dark:text-yellow-100" id="res-usd-binance">Bs. 0.00</p>
+                            </div>
+                            <div onclick="copyToClipboard(document.getElementById('res-usd-euro').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-lg p-2 text-center" id="res-usd-euro-container">
+                                <p class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase mb-1">A Tasa EUR</p>
+                                <p class="text-sm font-bold text-blue-900 dark:text-blue-100" id="res-usd-euro">Bs. 0.00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- De VES a USD/EUR -->
+                    <div class="flex flex-col gap-3">
+                        <div class="relative">
+                            <label for="input-ves" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1 ml-1 uppercase">Tengo Bolívares (VES)</label>
+                            <div class="relative flex items-center">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <span class="text-slate-400 dark:text-slate-500 font-bold text-lg">Bs.</span>
+                                </div>
+                                <input type="number" id="input-ves" inputmode="decimal" step="any" placeholder="0.00" 
+                                    class="w-full pl-12 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xl font-semibold text-dark dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all shadow-sm"
+                                    oninput="calculate('ves')">
+                            </div>
+                        </div>
+                        <!-- Resultados VES -> USD/EUR -->
+                        <div class="flex gap-2">
+                            <div onclick="copyToClipboard(document.getElementById('res-ves-bcv').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 rounded-lg p-2 text-center">
+                                <p class="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase mb-1">USD BCV</p>
+                                <p class="text-sm font-bold text-teal-900 dark:text-teal-100" id="res-ves-bcv">$ 0.00</p>
+                            </div>
+                            <div onclick="copyToClipboard(document.getElementById('res-ves-binance').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-100 dark:border-yellow-800 rounded-lg p-2 text-center">
+                                <p class="text-[10px] font-bold text-yellow-600 dark:text-yellow-400 uppercase mb-1 binance-lbl">USD Binance</p>
+                                <p class="text-sm font-bold text-yellow-900 dark:text-yellow-100" id="res-ves-binance">$ 0.00</p>
+                            </div>
+                            <div onclick="copyToClipboard(document.getElementById('res-ves-euro').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-lg p-2 text-center" id="res-ves-euro-container">
+                                <p class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase mb-1">EUR BCV</p>
+                                <p class="text-sm font-bold text-blue-900 dark:text-blue-100" id="res-ves-euro">€ 0.00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- De EUR a VES -->
+                    <div class="flex flex-col gap-3" id="calc-eur-section">
+                        <div class="relative">
+                            <label for="input-eur" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1 ml-1 uppercase">Tengo Euros (EUR)</label>
+                            <div class="relative flex items-center">
+                                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                    <span class="text-slate-400 dark:text-slate-500 font-bold text-lg">€</span>
+                                </div>
+                                <input type="number" id="input-eur" inputmode="decimal" step="any" placeholder="0.00" 
+                                    class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl text-xl font-semibold text-dark dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all shadow-sm"
+                                    oninput="calculate('eur')">
+                            </div>
+                        </div>
+                        <!-- Resultados EUR -> VES -->
+                        <div class="flex gap-2">
+                            <div onclick="copyToClipboard(document.getElementById('res-eur-bcv').innerText)" class="cursor-pointer active:scale-95 transition-transform flex-1 bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 rounded-lg p-3 text-center">
+                                <p class="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase mb-1">En BCV</p>
+                                <p class="text-sm font-bold text-blue-900 dark:text-blue-100" id="res-eur-bcv">Bs. 0.00</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Estado de Error -->
+            <div id="error-state" class="hidden flex-col items-center justify-center py-8 text-center">
+                <i class="fa-solid fa-triangle-exclamation text-4xl text-red-400 mb-3"></i>
+                <h3 class="text-lg font-bold text-slate-700 dark:text-slate-300">Error de conexión</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">No se pudieron obtener las tasas actuales.</p>
+                <button onclick="fetchRates()" class="px-4 py-2 bg-primary text-white rounded-lg font-medium shadow hover:bg-teal-700 transition">
+                    <i class="fa-solid fa-rotate-right mr-2"></i>Reintentar
+                </button>
+            </div>
+
+        </main>
+        
+        <footer class="text-center text-xs text-slate-400 dark:text-slate-500 mt-4">
+            Datos proporcionados por ve.dolarapi.com
+        </footer>
+    </div>
+
+    <!-- Modal Instrucciones de Instalación -->
+    <div id="install-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 transition-opacity">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 max-w-sm w-full shadow-2xl relative border border-slate-200 dark:border-slate-700">
+            <button onclick="document.getElementById('install-modal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <h2 class="text-xl font-bold text-dark dark:text-white mb-4"><i class="fa-solid fa-mobile-screen-button text-primary dark:text-teal-400 mr-2"></i>Instalar en el móvil</h2>
+            <div class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+                <p>Para guardar esta calculadora como una app en tu pantalla de inicio:</p>
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-lg border border-slate-200 dark:border-slate-600">
+                    <p class="font-bold text-slate-800 dark:text-slate-200 mb-1"><i class="fa-brands fa-android text-green-500 mr-1"></i> Android (Chrome):</p>
+                    <p>Toca los 3 puntos (⋮) arriba a la derecha y selecciona <b>"Agregar a la pantalla principal"</b> o <b>"Instalar aplicación"</b>.</p>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-lg border border-slate-200 dark:border-slate-600">
+                    <p class="font-bold text-slate-800 dark:text-slate-200 mb-1"><i class="fa-brands fa-apple text-slate-500 dark:text-slate-400 mr-1"></i> iPhone (Safari):</p>
+                    <p>Toca el botón Compartir (cuadrado con flecha arriba) en la barra inferior y selecciona <b>"Agregar a inicio"</b>.</p>
+                </div>
+                <p class="text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed border-t border-slate-200 dark:border-slate-700 pt-3">
+                    <i class="fa-solid fa-circle-info mr-1"></i> <b>Importante:</b> Para que esto funcione, no puedes abrir el archivo directamente desde tu memoria local. Debes alojarlo en un servicio web gratuito (como <i>Netlify Drop</i> o <i>GitHub Pages</i>) y abrir ese enlace en tu móvil.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast de Notificación -->
+    <div id="toast" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 px-5 py-2.5 rounded-full shadow-lg text-sm font-semibold transition-all duration-300 opacity-0 pointer-events-none z-50 flex items-center gap-2 translate-y-4">
+        <i class="fa-solid fa-check-circle text-green-400 dark:text-green-600"></i> Copiado al portapapeles
+    </div>
+
+    <script>
+        // Variables globales para almacenar las tasas
+        let rates = {
+            bcv: 0,
+            binance: 0,
+            euro: 0
+        };
+
+        // Formateador de moneda para mostrar las tasas en las tarjetas
+        const currencyFormatter = new Intl.NumberFormat('es-VE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+        // Formateador de fecha
+        const dateFormatter = new Intl.DateTimeFormat('es-VE', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: true
+        });
+
+        // Lógica del Dark Mode
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateDarkIcon(isDark);
+        }
+
+        function updateDarkIcon(isDark) {
+            const icon = document.getElementById('dark-icon');
+            if (isDark) {
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            } else {
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+            }
+        }
+
+        // Inicializar Dark Mode en base a preferencias
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+            window.addEventListener('DOMContentLoaded', () => updateDarkIcon(true));
+        }
+
+        // Función para actualizar los badges de porcentaje
+        function updateBadge(id, baseRate, currentRate) {
+            const badge = document.getElementById(id);
+            if (!badge || !baseRate || !currentRate) return;
+            const diff = ((currentRate - baseRate) / baseRate) * 100;
+            const sign = diff > 0 ? '+' : '';
+            
+            let bgClass = 'bg-slate-100 dark:bg-slate-700';
+            let textClass = 'text-slate-500 dark:text-slate-300';
+            
+            if (diff > 0) {
+                bgClass = 'bg-red-100 dark:bg-red-900/40';
+                textClass = 'text-red-600 dark:text-red-400';
+            } else if (diff < 0) {
+                bgClass = 'bg-green-100 dark:bg-green-900/40';
+                textClass = 'text-green-700 dark:text-green-400';
+            }
+            
+            badge.className = `text-[10px] font-bold px-1.5 py-0.5 rounded ${bgClass} ${textClass}`;
+            badge.innerText = `${sign}${diff.toFixed(2)}%`;
+        }
+        
+        // Función Wrapper para el botón Actualizar con animación
+        async function refreshData() {
+            const icon = document.getElementById('refresh-icon');
+            if(icon) icon.classList.add('animate-spin');
+            await fetchRates();
+            if(icon) icon.classList.remove('animate-spin');
+        }
+
+        // Función principal para obtener datos de la API
+        async function fetchRates() {
+            const loadingState = document.getElementById('loading-state');
+            const appContent = document.getElementById('app-content');
+            const errorState = document.getElementById('error-state');
+            
+            // Mostrar loading
+            loadingState.classList.remove('hidden');
+            loadingState.classList.add('flex');
+            appContent.classList.add('hidden');
+            appContent.classList.remove('flex');
+            errorState.classList.add('hidden');
+            errorState.classList.remove('flex');
+
+            try {
+                // Hacer ambas llamadas de forma paralela
+                const [usdResponse, eurResponse] = await Promise.all([
+                    fetch('https://ve.dolarapi.com/v1/dolares').catch(() => null),
+                    fetch('https://ve.dolarapi.com/v1/euros').catch(() => null)
+                ]);
+
+                if (!usdResponse || !usdResponse.ok) throw new Error('Error en la red USD');
+                
+                const data = await usdResponse.json();
+                
+                // Extraer BCV y Binance buscando por 'fuente', 'casa' o 'nombre'
+                const bcvData = data.find(item => 
+                    (item.fuente && item.fuente.toLowerCase() === 'oficial') || 
+                    (item.casa && item.casa.toLowerCase() === 'bcv') ||
+                    (item.nombre && item.nombre.toLowerCase().includes('oficial'))
+                );
+                
+                // Buscar Binance, y si no está disponible, usar el dólar Paralelo como respaldo
+                let isParaleloFallback = false;
+                let binanceData = data.find(item => 
+                    (item.fuente && item.fuente.toLowerCase() === 'binance') || 
+                    (item.casa && item.casa.toLowerCase() === 'binance') ||
+                    (item.nombre && item.nombre.toLowerCase().includes('binance'))
+                );
+
+                if (!binanceData) {
+                    binanceData = data.find(item => 
+                        (item.fuente && item.fuente.toLowerCase() === 'paralelo') || 
+                        (item.casa && item.casa.toLowerCase() === 'paralelo')
+                    );
+                    isParaleloFallback = true;
+                }
+
+                // Manejo de la data de Euro
+                let eurData = null;
+                if (eurResponse && eurResponse.ok) {
+                    eurData = await eurResponse.json();
+                }
+
+                if (eurData) {
+                    if (Array.isArray(eurData) && eurData.length > 0) {
+                        const euroObj = eurData.find(item => item.fuente === 'oficial' || item.casa === 'bcv') || eurData[0];
+                        if (euroObj) rates.euro = euroObj.promedio;
+                    } else if (eurData.promedio) {
+                        rates.euro = eurData.promedio;
+                    }
+                }
+
+                if (bcvData && binanceData) {
+                    rates.bcv = bcvData.promedio;
+                    rates.binance = binanceData.promedio;
+
+                    // Actualizar UI - Tarjetas de Dólar
+                    document.getElementById('rate-bcv-val').innerText = `Bs. ${currencyFormatter.format(rates.bcv)}`;
+                    document.getElementById('rate-binance-val').innerText = `Bs. ${currencyFormatter.format(rates.binance)}`;
+                    updateBadge('badge-binance', rates.bcv, rates.binance);
+                    
+                    // Actualizar UI - Tarjeta y Cálculos de Euro (Si existe)
+                    if (rates.euro > 0) {
+                        document.getElementById('rate-euro-val').innerText = `Bs. ${currencyFormatter.format(rates.euro)}`;
+                        updateBadge('badge-euro', rates.bcv, rates.euro);
+                        const euroContainer = document.getElementById('res-usd-euro-container');
+                        if (euroContainer) euroContainer.classList.remove('hidden');
+                    } else {
+                        document.getElementById('card-euro').classList.add('hidden');
+                        document.getElementById('calc-eur-section').classList.add('hidden');
+                        document.getElementById('res-ves-euro-container').classList.add('hidden');
+                        const euroContainer = document.getElementById('res-usd-euro-container');
+                        if (euroContainer) euroContainer.classList.add('hidden');
+                    }
+
+                    // Si se usó el paralelo, actualizar el nombre en la tarjeta
+                    if (isParaleloFallback) {
+                        const binanceLabel = document.querySelector('#card-binance span.uppercase');
+                        if (binanceLabel) binanceLabel.innerText = 'PARALELO (Respaldo)';
+                        
+                        // Actualizar etiquetas pequeñas de los resultados
+                        document.querySelectorAll('.binance-lbl').forEach(el => el.innerText = 'USD PARALELO');
+                    }
+                    
+                    // Fecha de actualización
+                    const updateDate = bcvData.fechaActualizacion ? new Date(bcvData.fechaActualizacion) : new Date();
+                    document.getElementById('last-update').innerText = `Actualizado: ${dateFormatter.format(updateDate)}`;
+
+                    // Mostrar App
+                    loadingState.classList.add('hidden');
+                    loadingState.classList.remove('flex');
+                    appContent.classList.remove('hidden');
+                    appContent.classList.add('flex');
+
+                    // Trigger cálculo inicial si hay valores en los inputs guardados
+                    calculate('usd');
+                    calculate('ves');
+                    if (rates.euro > 0) calculate('eur');
+                } else {
+                    console.error("Datos recibidos:", data);
+                    throw new Error('Datos incompletos de la API');
+                }
+
+            } catch (error) {
+                console.error("Error obteniendo tasas:", error);
+                loadingState.classList.add('hidden');
+                loadingState.classList.remove('flex');
+                errorState.classList.remove('hidden');
+                errorState.classList.add('flex');
+            }
+        }
+
+        // Lógica Bidireccional de la calculadora múltiple
+        function calculate(source) {
+            if (!rates.bcv || !rates.binance) return; // Si aún no hay tasas, salir
+
+            const inputUsd = document.getElementById('input-usd');
+            const inputVes = document.getElementById('input-ves');
+            const inputEur = document.getElementById('input-eur');
+
+            if (source === 'usd') {
+                const usdValue = parseFloat(inputUsd.value);
+                if (isNaN(usdValue) || usdValue === 0) {
+                    document.getElementById('res-usd-bcv').innerText = 'Bs. 0.00';
+                    document.getElementById('res-usd-binance').innerText = 'Bs. 0.00';
+                    if (rates.euro > 0) document.getElementById('res-usd-euro').innerText = 'Bs. 0.00';
+                } else {
+                    document.getElementById('res-usd-bcv').innerText = `Bs. ${currencyFormatter.format(usdValue * rates.bcv)}`;
+                    document.getElementById('res-usd-binance').innerText = `Bs. ${currencyFormatter.format(usdValue * rates.binance)}`;
+                    if (rates.euro > 0) document.getElementById('res-usd-euro').innerText = `Bs. ${currencyFormatter.format(usdValue * rates.euro)}`;
+                }
+                
+                // Limpiar otros inputs si se está escribiendo en este
+                if (document.activeElement === inputUsd) {
+                    if (inputVes) inputVes.value = '';
+                    if (inputEur) inputEur.value = '';
+                    document.getElementById('res-ves-bcv').innerText = '$ 0.00';
+                    document.getElementById('res-ves-binance').innerText = '$ 0.00';
+                    if (rates.euro > 0) {
+                        document.getElementById('res-ves-euro').innerText = '€ 0.00';
+                        document.getElementById('res-eur-bcv').innerText = 'Bs. 0.00';
+                    }
+                }
+                
+            } else if (source === 'ves') {
+                const vesValue = parseFloat(inputVes.value);
+                if (isNaN(vesValue) || vesValue === 0) {
+                    document.getElementById('res-ves-bcv').innerText = '$ 0.00';
+                    document.getElementById('res-ves-binance').innerText = '$ 0.00';
+                    if (rates.euro > 0) document.getElementById('res-ves-euro').innerText = '€ 0.00';
+                } else {
+                    document.getElementById('res-ves-bcv').innerText = `$ ${currencyFormatter.format(vesValue / rates.bcv)}`;
+                    document.getElementById('res-ves-binance').innerText = `$ ${currencyFormatter.format(vesValue / rates.binance)}`;
+                    if (rates.euro > 0) document.getElementById('res-ves-euro').innerText = `€ ${currencyFormatter.format(vesValue / rates.euro)}`;
+                }
+                
+                // Limpiar otros inputs
+                if (document.activeElement === inputVes) {
+                    if (inputUsd) inputUsd.value = '';
+                    if (inputEur) inputEur.value = '';
+                    document.getElementById('res-usd-bcv').innerText = 'Bs. 0.00';
+                    document.getElementById('res-usd-binance').innerText = 'Bs. 0.00';
+                    if (rates.euro > 0) {
+                        document.getElementById('res-eur-bcv').innerText = 'Bs. 0.00';
+                        document.getElementById('res-usd-euro').innerText = 'Bs. 0.00';
+                    }
+                }
+
+            } else if (source === 'eur' && rates.euro > 0) {
+                const eurValue = parseFloat(inputEur.value);
+                if (isNaN(eurValue) || eurValue === 0) {
+                    document.getElementById('res-eur-bcv').innerText = 'Bs. 0.00';
+                } else {
+                    document.getElementById('res-eur-bcv').innerText = `Bs. ${currencyFormatter.format(eurValue * rates.euro)}`;
+                }
+
+                // Limpiar otros inputs
+                if (document.activeElement === inputEur) {
+                    if (inputUsd) inputUsd.value = '';
+                    if (inputVes) inputVes.value = '';
+                    document.getElementById('res-usd-bcv').innerText = 'Bs. 0.00';
+                    document.getElementById('res-usd-binance').innerText = 'Bs. 0.00';
+                    document.getElementById('res-ves-bcv').innerText = '$ 0.00';
+                    document.getElementById('res-ves-binance').innerText = '$ 0.00';
+                    document.getElementById('res-ves-euro').innerText = '€ 0.00';
+                    document.getElementById('res-usd-euro').innerText = 'Bs. 0.00';
+                }
+            }
+        }
+
+        // Inicializar al cargar la página
+        window.addEventListener('DOMContentLoaded', fetchRates);
+
+        // Función para limpiar calculadora
+        function clearInputs() {
+            const inputs = ['input-usd', 'input-ves', 'input-eur'];
+            inputs.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            
+            // Forzar reseteo visual
+            document.getElementById('res-usd-bcv').innerText = 'Bs. 0.00';
+            document.getElementById('res-usd-binance').innerText = 'Bs. 0.00';
+            document.getElementById('res-ves-bcv').innerText = '$ 0.00';
+            document.getElementById('res-ves-binance').innerText = '$ 0.00';
+            
+            if (rates.euro > 0) {
+                document.getElementById('res-eur-bcv').innerText = 'Bs. 0.00';
+                document.getElementById('res-ves-euro').innerText = '€ 0.00';
+                document.getElementById('res-usd-euro').innerText = 'Bs. 0.00';
+            }
+        }
+
+        // Función para copiar al portapapeles
+        function copyToClipboard(text) {
+            let cleanText = "";
+            
+            // Si el valor viene directo de la API (ej. 35.12345), formatearlo a 2 decimales
+            if (typeof text === 'number') {
+                cleanText = currencyFormatter.format(text);
+            } else {
+                // Si es un texto de los resultados, limpiar prefijos (Bs., $, €)
+                cleanText = String(text).replace(/^(Bs\.|[$€])\s*/i, '').trim();
+            }
+            
+            const textArea = document.createElement("textarea");
+            textArea.value = cleanText;
+            // Evitar scroll visual al añadir el textarea
+            textArea.style.position = 'fixed';
+            textArea.style.top = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+            
+            try {
+                document.execCommand('copy');
+                showToast();
+            } catch (err) {
+                console.error('No se pudo copiar', err);
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // Mostrar Toast
+        function showToast() {
+            const toast = document.getElementById('toast');
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', 'translate-y-4');
+            }, 2000);
+        }
+
+        // Registrar un Service Worker simulado para que Chrome permita la instalación
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                // Creamos un service worker vacío en memoria solo para cumplir el requisito de Google
+                const swCode = "self.addEventListener('fetch', (event) => {});";
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(swUrl).catch(err => console.log('SW error:', err));
+            });
+        }
+
+    </script>
+</body>
+</html>
